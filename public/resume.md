@@ -8,14 +8,14 @@ Currently team lead shipping business-oriented features at a healthcare SaaS. I�
 
 # **Experience**
 
-## **Senior Full-Stack Software Engineer October 2025 – Present**
+## **Senior -> Staff Full-Stack Software Engineer, October 2025 – Present**
 
 ### _AlayaCare, Montreal_
 
 Shipped key features for healthcare businesses & tens of thousands of their workers.  
 Contributed technical work, reviews & cross-team collaboration (Python, Flask, TypeScript, Vue, MySQL).
 
-## **CTO & Full-Stack Software Engineer June 2021 – October 2025**
+## **Full-Stack Software Engineer -> CTO, June 2021 – October 2025**
 
 ### _Ora Medical, Montreal_
 
