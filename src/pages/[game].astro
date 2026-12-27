@@ -1,0 +1,15 @@
+---
+import Arcade from "../components/Arcade.astro";
+import DotMatrix from "../components/DotMatrix.astro";
+import Base from "../layouts/Base.astro";
+import { games } from "../lib/games";
+
+export const getStaticPaths = () => Object.keys(games).map((game) => ({ params: { game } }));
+
+const game = Astro.params.game as keyof typeof games;
+---
+
+<Base title={game}>
+  <DotMatrix as="h1">{game}</DotMatrix>
+  <Arcade game={game} />
+</Base>

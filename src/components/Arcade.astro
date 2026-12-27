@@ -1,0 +1,177 @@
+---
+import DotMatrix from "./DotMatrix.astro";
+import { dotGrid, dotMatrix } from "../lib/dotMatrix";
+import type { games } from "../lib/games";
+
+interface Props {
+  game?: keyof typeof games;
+}
+
+const { game } = Astro.props;
+
+const { cols, rows, frame } = dotGrid(Array(20).fill(".".repeat(27)));
+const arrows = {
+  left: ["..#..", ".#...", "#####", ".#...", "..#.."],
+  up: ["..#..", ".###.", "#.#.#", "..#..", "..#.."],
+  down: ["..#..", "..#..", "#.#.#", ".###.", "..#.."],
+  right: ["..#..", "...#.", "#####", "...#.", "..#.."],
+};
+---
+
+<div class="arcade" data-game={game}>
+  <svg viewBox={`0 0 ${cols} ${rows}`} role="img">
+    <pattern id="arcade-dots" width="1" height="1" patternUnits="userSpaceOnUse">
+      <rect class="off" width=".8" height=".8" />
+    </pattern>
+    <path d={frame} fill="url(#arcade-dots)" />
+    <path class="on board" />
+    <g class="on game-over">
+      <path d={dotMatrix("game").lit} transform="translate(1 1)" />
+      <path d={dotMatrix("over").lit} transform="translate(1 9)" />
+    </g>
+    <rect class="on blink" width=".8" height=".8" />
+  </svg>
+  <div class="controls">
+    {Object.entries(arrows).map(([dir, grid]) => (
+      <button data-dir={dir} aria-label={dir}>
+        <DotMatrix as="div" grid={grid} />
+      </button>
+    ))}
+  </div>
+</div>
+
+<style>
+  .arcade {
+    max-width: 24rem;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  .off {
+    fill: var(--bg-light);
+  }
+
+  .on {
+    fill: var(--fg);
+  }
+
+  .blink {
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% {
+      fill: var(--bg-light);
+    }
+  }
+
+  .game-over,
+  .blink:not([x]),
+  [data-state="over"] .board,
+  [data-state="playing"] .blink {
+    display: none;
+  }
+
+  [data-state="over"] .game-over {
+    display: inline;
+  }
+
+  .controls {
+    display: none;
+    justify-content: space-between;
+    margin-top: 1rem;
+  }
+
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 4rem;
+    touch-action: manipulation;
+  }
+
+  button:active {
+    --bg-light: var(--fg);
+  }
+
+  button:active :global(.dot-matrix) {
+    --fg: var(--bg);
+  }
+
+  @media (pointer: coarse) {
+    [data-state] .controls {
+      display: flex;
+    }
+  }
+</style>
+
+<script>
+  import { $ } from "../lib/dom";
+  import type { Cell } from "../lib/dotMatrix";
+  import { games } from "../lib/games";
+
+  const root = $<HTMLElement>(".arcade");
+  const svg = $<SVGSVGElement>("svg", root);
+  const board = $(".board", svg);
+  const blink = $<SVGRectElement>(".blink", svg);
+  const { width: cols, height: rows } = svg.viewBox.baseVal;
+  const names = Object.keys(games) as (keyof typeof games)[];
+  const name =
+    (root.dataset.game as keyof typeof games) ?? names[Math.floor(Math.random() * names.length)];
+  let game = games[name](cols, rows);
+
+  let timer = 0;
+
+  const draw = (cells: Cell[]) =>
+    board.setAttribute("d", cells.map(([x, y]) => `M${x} ${y}h.8v.8h-.8z`).join(""));
+
+  const tick = () => {
+    const cells = game.tick();
+    if (!cells) {
+      timer = 0;
+      root.dataset.state = "over";
+      return;
+    }
+    draw(cells);
+    timer = window.setTimeout(tick, game.delay);
+  };
+
+  const keyDir = (e: KeyboardEvent) => e.key.replace("Arrow", "").toLowerCase();
+
+  svg.setAttribute("aria-label", `${name} game, click to play`);
+  blink.setAttribute("x", `${game.dot[0]}`);
+  blink.setAttribute("y", `${game.dot[1]}`);
+
+  svg.addEventListener("click", () => {
+    if (timer) return;
+    game = games[name](cols, rows);
+    draw(game.cells());
+    root.dataset.state = "playing";
+    timer = window.setTimeout(tick, game.delay);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const dir = keyDir(e);
+    if (!timer || !game.dirs.includes(dir)) return;
+    e.preventDefault();
+    if (!e.repeat) game.steer(dir, true);
+  });
+
+  document.addEventListener("keyup", (e) => {
+    const dir = keyDir(e);
+    if (game.dirs.includes(dir)) game.steer(dir, false);
+  });
+
+  for (const button of root.querySelectorAll<HTMLButtonElement>("[data-dir]")) {
+    const dir = button.dataset.dir!;
+    button.hidden = !game.dirs.includes(dir);
+    button.addEventListener("pointerdown", () => timer && game.steer(dir, true));
+    for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
+      button.addEventListener(type, () => game.steer(dir, false));
+    }
+  }
+</script>
